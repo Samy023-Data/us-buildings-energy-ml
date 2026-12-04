@@ -1,0 +1,22 @@
+# Python & environnements
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Données brutes Kaggle (lourdes) & artefacts générés
+data/raw/*.csv
+outputs/
+models/
+*.joblib
+*.pkl
+
+# Jupyter
+.ipynb_checkpoints/
+
+# IDE & OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
