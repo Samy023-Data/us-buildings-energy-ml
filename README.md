@@ -1,120 +1,129 @@
-# Prédiction & Optimisation de la Consommation Énergétique des Bâtiments US (WiDS Datathon 2022)
+# Prédiction & Optimisation de la Consommation Énergétique des Bâtiments US — ML, SHAP, FastAPI & Simulateur Streamlit (WiDS Datathon)
 
-<!-- PORTFOLIO-HIGHLIGHTS:START -->
-[![CI](https://github.com/Samy023-Data/us-buildings-energy-ml/actions/workflows/ci.yml/badge.svg)](https://github.com/Samy023-Data/us-buildings-energy-ml/actions/workflows/ci.yml) ![Python](https://img.shields.io/badge/Python-3.10+-3776AB?logo=python&logoColor=white) ![scikit-learn](https://img.shields.io/badge/scikit--learn-ML%20Pipeline-F7931E?logo=scikitlearn&logoColor=white) ![Pytest](https://img.shields.io/badge/Tests-Pytest-0A9EDC?logo=pytest&logoColor=white)
+[![CI](https://github.com/Samy023-Data/us-buildings-energy-ml/actions/workflows/ci.yml/badge.svg)](https://github.com/Samy023-Data/us-buildings-energy-ml/actions/workflows/ci.yml) ![Python](https://img.shields.io/badge/Python-3.10+-3776AB?logo=python&logoColor=white) ![scikit-learn](https://img.shields.io/badge/scikit--learn-ML%20Pipelines-F7931E?logo=scikitlearn&logoColor=white) ![LightGBM](https://img.shields.io/badge/LightGBM-Gradient%20Boosting-94A3B8) ![SHAP](https://img.shields.io/badge/SHAP-Explainability-7C3AED) ![FastAPI](https://img.shields.io/badge/FastAPI-REST%20API-009688?logo=fastapi&logoColor=white) ![Streamlit](https://img.shields.io/badge/Streamlit-Simulateur%20What--If-FF4B4B?logo=streamlit&logoColor=white) ![Docker](https://img.shields.io/badge/Docker-Ready-2496ED?logo=docker&logoColor=white)
 
-## Chiffres clés & Benchmark des modèles (jeu test, sans *data leakage*)
+---
 
-| Tâche | Meilleur modèle | Métriques clés (Test) | Seuil / Jeu de données |
+## 1. Problématique métier & Objectif du projet
+
+### La question métier (issue de l'EDA sur le jeu Kaggle WiDS Datathon 2022)
+> **Quels sont les facteurs structurels et climatiques les plus déterminants de la consommation énergétique d'un bâtiment (`site_eui`), et comment prioriser concrètement les investissements de rénovation selon la région et la saison ?**
+
+Le jeu officiel **WiDS Datathon 2022** (~75 757 bâtiments sur 7 ans et 7 États américains, 64 variables) présente de vrais défis métier et data :
+- **Fort taux de valeurs manquantes** : jusqu'à **35,3 %** sur `energy_star_rating` (pourtant le facteur le plus corrélé à `site_eui`, `r = −0,51`), et > 54 % sur plusieurs variables de vent/brouillard.
+- **Anomalies & valeurs aberrantes** : années de construction aberrantes (`year_built = 0`), **5,1 %** d'outliers sur `site_eui`, forte asymétrie sur `floor_area`.
+- **Risque de *data leakage*** : calculer la médiane de `site_eui`, imputer ou standardiser avant le découpage Train/Test fausse artificiellement les performances.
+- **Besoin décisionnel concret** : un modèle « boîte noire » ne suffit pas — un gestionnaire immobilier ou une collectivité veut savoir **pourquoi** un bâtiment surconsomme et **combien il économise** s'il investit dans l'isolation ou une mise à niveau Energy Star.
+
+### Objectif du projet
+Construire un **produit Data Science de bout en bout** qui répond directement à cette problématique :
+1. **Fiabiliser la modélisation (zéro *data leakage*)** : *Feature Engineering* métier (agrégats saisonniers, amplitude thermique, ratio `HDD/CDD`, indicateur `energy_star_missing`) et benchmark rigoureux en **validation croisée 5-fold** en **classification binaire** ET **régression continue**.
+2. **Rendre chaque prédiction explicable (Permutation Importance + SHAP)** : décomposer l'impact global et **local** (bâtiment par bâtiment) via `shap.TreeExplainer` sur **LightGBM**.
+3. **Passer de l'analyse à la décision (API FastAPI + Simulateur What-If Streamlit)** : simuler en temps réel l'économie d'énergie avant/après rénovation et générer un plan d'actions ciblé par État et par saison.
+
+---
+
+## 2. Chiffres clés & Benchmark des modèles (jeu Test, sans *data leakage*)
+
+| Tâche / Composant | Modèle | Métriques clés (Test) | Enseignement métier |
 |---|---|---|---|
-| **Classification binaire** (faible vs forte EUI) | **Logistic Regression** *(suivi de Random Forest)* | **ROC-AUC = 0,877** · **F1 = 0,800** · **Accuracy = 79,8 %** *(RF : ROC-AUC 0,876 · Recall 82,5 %)* | Médiane train = **89,41 kBtu/sq ft** (`n = 2 000`) |
-| **Régression continue** (`site_eui`) | **Ridge Regression** *(suivi de Random Forest)* | **R² = 0,716** · **RMSE = 20,87** · **MAE = 16,19** *(RF : R² 0,700 · RMSE 21,44)* | Validation croisée 5-fold + split 80/20 |
-| **Variables les plus déterminantes** | *Permutation Importance* (jeu Test) | 1. **`facility_type`** (`+18,63` RMSE) · 2. **`energy_star_rating`** (`+10,19`) · 3. **`building_class`** (`+3,52`) · 4. **`heating_degree_days`** (`+2,74`) | Explicabilité post-hoc sur pipeline complet |
+| **Classification binaire** *(faible vs forte EUI, seuil train = 89,41)* | **Logistic Regression** / **Random Forest** / **LightGBM** | **ROC-AUC = 0,877** · **F1 = 0,800** *(RF : ROC-AUC 0,876 · Recall 82,5 % · LGBM : 0,846)* | Excellente détection des bâtiments énergivores |
+| **Régression continue** *(prédiction exacte de `site_eui`)* | **Ridge** / **Random Forest** / **LightGBM** | **R² = 0,716 · RMSE = 20,87 · MAE = 16,19** *(RF : R² 0,700 · LGBM : R² 0,677)* | Prédiction fiable de l'intensité énergétique en kBtu/ft² |
+| **Explicabilité globale (SHAP & Permutation)** | `TreeExplainer` (LightGBM) & Permutation Test | Top leviers : **`energy_star_rating`** (`11,89` Mean \|SHAP\|), **`facility_type`** (`+18,63` ΔRMSE), **`building_class`**, **`heating_degree_days`** | Le score Energy Star et l'usage du bâtiment dominent l'intensité |
+| **Simulation What-If (rénovation bâtiment test 1975)** | API `/simulate-renovation` & Streamlit | **`109,9` → `63,1 kBtu/ft²`** (**−42,6 %** d'intensité) en passant Energy Star `35 → 85` + isolation `−15 %` HDD | Quantifie immédiatement le ROI énergétique d'une rénovation |
 
-## Aperçu visuel (Benchmarks & Explicabilité)
+---
+
+## 3. Aperçus visuels (Benchmarks, Explicabilité SHAP & Facteurs clés)
+
+![Explicabilité globale et locale SHAP sur LightGBM](images/shap_explainability.png)
 
 ![Benchmark classification et régression WiDS Buildings Energy](images/model_benchmark.png)
 
 ![Permutation Importance et relation site_eui vs Energy Star Rating](images/feature_importance_eui.png)
-<!-- PORTFOLIO-HIGHLIGHTS:END -->
-
-
-Projet complet de **Data Science & Machine Learning** visant à identifier les facteurs déterminants de l'intensité énergétique des bâtiments (**`site_eui`**) et à guider les décisions d'investissement en rénovation énergétique selon les caractéristiques structurelles, saisonnières et géographiques (7 États américains, jeu de données **Kaggle WiDS Datathon 2022**).
 
 ---
 
-## 1. Architecture du Pipeline ML (sans *data leakage*)
+## 4. Architecture du pipeline ML & Serving
 
 ```mermaid
 flowchart LR
-    RAW["Données brutes<br/>WiDS 2022 (64 var.)<br/>ou échantillon local"] --> FE["Feature Engineering<br/>• Nettoyage year_built=0 → âge<br/>• log1p(floor_area)<br/>• 4 saisons + amplitude<br/>• Ratio HDD/CDD & flag NaN ESR"]
-    FE --> SPLIT["Train / Test Split (80/20)<br/>Seuil médian calculé<br/>STRICTEMENT sur Train"]
-    SPLIT --> PREP["ColumnTransformer<br/>Num : Imputation médiane + Scaling<br/>Cat : Imputation + OneHotEncoder"]
-    PREP --> CLF["Classification Binaire<br/>Stratified 5-Fold CV<br/>KNN • LogReg • DT • RF • HGB"]
-    PREP --> REG["Régression Continue site_eui<br/>5-Fold CV (RMSE, MAE, R²)<br/>Ridge • DT • RF • HGB"]
-    REG --> EXP["Explicabilité<br/>Permutation Importance"]
-    EXP --> REC["Recommandations métier<br/>par État & par saison"]
+    RAW["Données WiDS 2022<br/>(64 var. ou échantillon local)"] --> FE["Feature Engineering<br/>• year_built nettoyé → building_age<br/>• log1p(floor_area)<br/>• 4 saisons + amplitude thermique<br/>• Ratio HDD/CDD + flag NaN ESR"]
+    FE --> SPLIT["Train / Test Split (80/20)<br/>Médiane & imputations fit<br/>STRICTEMENT sur Train"]
+    SPLIT --> CLF["Classification (5 modèles)<br/>KNN · LogReg · DT · RF · HGB/LGBM"]
+    SPLIT --> REG["Régression (5 modèles)<br/>Ridge · DT · RF · HGB · LightGBM"]
+    REG --> SHAP["Explicabilité<br/>SHAP TreeExplainer (global + local)<br/>& Permutation Importance"]
+    SHAP --> SERVE["Serving & Décision<br/>FastAPI (/predict, /simulate-renovation)<br/>+ Simulateur Streamlit + Docker"]
 ```
 
----
-
-## 2. Démarche & montées en gamme techniques
-
-| Volet | Choix technique retenu | Valeur ajoutée |
-| :--- | :--- | :--- |
-| **Qualité & nettoyage** | Correction des `year_built` aberrants (`0`, `1500`) + indicateur explicite `energy_star_missing` (~34 % de NaN) | Transforme l'absence de certification énergétique en signal prédictif exploitable |
-| **Feature Engineering** | `building_age`, `log1p(floor_area)`, 4 moyennes saisonnières, `temp_annual_range`, `hdd_cdd_ratio` | Réduit la multicolinéarité des 12 températures mensuelles tout en améliorant l'interprétabilité métier |
-| **Rigueur anti-leakage** | `Pipeline` + `ColumnTransformer` fit uniquement sur train ; seuil médian de binarisation appris sur train | Garantit une évaluation honnête en validation croisée et sur jeu test |
-| **Double modélisation** | **Classification binaire** (KNN, LogReg, Decision Tree, Random Forest, HistGradientBoosting) **+** **Régression continue** (`site_eui`, RMSE officielle Kaggle) | Répond à la fois au ciblage des bâtiments énergivores (F1 / ROC-AUC) et au chiffrage précis des consommations (RMSE / MAE / R²) |
-| **Explicabilité & Décision** | *Permutation Importance* + moteur de recommandations régionales (`src/recommendations.py`) | Traduit le modèle en plan d'action concret (isolation/PAC pour États froids, CVC/solaire pour États chauds, audits Energy Star) |
+### Stratégies de rénovation par profil climatique (synthèse décisionnelle)
+- **États froids / fort `heating_degree_days`** *(ex. `State_4`, `State_8`)* : priorité à l'**isolation thermique de l'enveloppe**, au remplacement des vitrages sur le parc ancien (`<1985`) et au déploiement de **pompes à chaleur**.
+- **États chauds / fort `cooling_degree_days`** *(ex. `State_2`)* : modernisation de la **climatisation / CVC haute efficacité** et intégration de **panneaux solaires photovoltaïques**.
+- **Gouvernance parc immobilier** : cibler prioritairement les bâtiments **sans certification Energy Star** (`energy_star_missing = 1`) ou notés `< 55` pour déclencher des audits énergétiques à fort retour sur investissement.
 
 ---
 
-## 3. Principaux enseignements métier
-
-- **Premier déterminant structurel :** `energy_star_rating` est le facteur le plus fortement corrélé à `site_eui` (corrélation négative marquée, r ≈ -0,51 sur le jeu complet et confirmée sur l'échantillon local), confirmant que la certification énergétique synthétise efficacement la performance du bâti.
-- **Effet climatique et saisonnier :** les jours de chauffage (`heating_degree_days`) et les chutes de neige (`snowfall_inches`) augmentent mécaniquement la consommation hivernale dans les États froids (`State_4`, `State_8`), tandis que les pics estivaux pèsent sur les besoins de climatisation dans les États chauds (`State_1`, `State_2`).
-- **Priorités d'investissement :**
-  - *États froids (`State_4`, `State_8`)* → isolation thermique avancée et pompes à chaleur.
-  - *États chauds (`State_1`, `State_2`)* → systèmes CVC haute efficacité, ventilation naturelle et solaire.
-  - *Bâtiments sans note ou mal notés Energy Star* → campagnes d'audits énergétiques prioritaires.
-
----
-
-## 4. Structure du dépôt
+## 5. Structure du dépôt
 
 ```text
 us-buildings-energy-ml/
-├── .github/
-│   └── workflows/
-│       └── ci.yml                             # CI GitHub Actions (Python 3.11/3.12, tests & baseline)
-├── data/
-│   ├── raw/
-│   │   └── README_DATA.md                     # Procédure pour brancher le CSV complet Kaggle (75 757 lignes)
-│   └── sample/
-│       └── wids_energy_sample.csv             # Échantillon réaliste (2 000 bâtiments, calibré WiDS 2022)
-├── notebooks/
-│   └── energy_efficiency_modeling.ipynb       # Notebook complet EDA + Classification + Régression + Explicabilité (Colab)
+├── api/
+│   └── main.py                         # API REST FastAPI (/predict, /simulate-renovation, /model/info, /regional-recommendations)
+├── app/
+│   └── streamlit_app.py                # Simulateur interactif Streamlit (prédiction, SHAP local, What-If rénovation, stratégies)
 ├── src/
-│   ├── config.py                              # Détection auto : Kaggle complet si présent, sinon échantillon
-│   ├── data_generator.py                      # Générateur déterministe (seed=42) de l'échantillon
-│   ├── features.py                            # Feature Engineering métier & ColumnTransformer scikit-learn
-│   ├── train_classification.py                # Benchmark Stratified 5-Fold CV (KNN, LogReg, DT, RF, HGB)
-│   ├── train_regression.py                    # Benchmark 5-Fold CV continu (RMSE/MAE/R²) + Permutation Importance
-│   ├── recommendations.py                     # Moteur de recommandations par État et saison
-│   └── local_baseline.py                      # Démo autonome Python 3 stdlib (0 dépendance externe)
+│   ├── config.py                       # Configuration & résolution auto (Kaggle CSV ou échantillon local)
+│   ├── data_generator.py               # Générateur reproductible de l'échantillon réaliste (2 000 bâtiments)
+│   ├── features.py                     # Feature Engineering & ColumnTransformer scikit-learn sans data leakage
+│   ├── local_baseline.py               # Exécution CLI autonome (Python 3 pur, 0 dépendance)
+│   ├── train_classification.py         # Benchmark CV 5-fold (5 classifieurs)
+│   ├── train_regression.py             # Benchmark CV 5-fold (4 régresseurs + Permutation Importance)
+│   ├── serving_model.py                # Moteur LightGBM + SHAP TreeExplainer + Simulateur What-If
+│   └── recommendations.py              # Moteur de recommandations régionales & saisonnières
+├── data/
+│   ├── sample/wids_energy_sample.csv   # Échantillon prêt à l'emploi (2 000 bâtiments)
+│   └── raw/README_DATA.md              # Procédure de chargement du jeu Kaggle complet
+├── notebooks/
+│   └── energy_efficiency_modeling.ipynb
+├── images/                             # Visuels générés (Benchmarks, Permutation Importance, SHAP)
 ├── tests/
-│   └── test_energy_pipeline.py                # Tests unitaires (unittest)
+│   ├── test_energy_pipeline.py         # Tests unitaires Feature Engineering, baseline & recommandations
+│   └── test_serving_and_api.py         # Tests LightGBM, SHAP, simulateur What-If & endpoints FastAPI
+├── .github/workflows/ci.yml            # CI GitHub Actions (Python 3.11 / 3.12)
+├── Dockerfile                          # Conteneurisation prête au déploiement (Streamlit / FastAPI)
 ├── Makefile
-├── requirements.txt
-└── .gitignore
+├── requirements.txt                    # Dépendances Data Science / Notebooks
+└── requirements-app.txt                # Dépendances Serving (LightGBM, SHAP, FastAPI, Streamlit)
 ```
 
 ---
 
-## 5. Exécution rapide
+## 6. Démarrage rapide
 
-### Option A — Mode démo immédiat & tests unitaires (Python 3 pur, 0 installation)
+### Option A — Simulateur interactif Streamlit & API FastAPI (recommandé)
+
+```bash
+pip install -r requirements-app.txt
+
+# 1. Lancer le simulateur interactif (prédiction + SHAP local + What-If rénovation)
+streamlit run app/streamlit_app.py
+
+# 2. Ou lancer l'API REST FastAPI (Swagger sur http://localhost:8001/docs)
+uvicorn api.main:app --reload --port 8001
+```
+
+### Option B — Benchmarks CLI & Tests unitaires
+
 ```bash
 python3 src/local_baseline.py
+python3 -m src.train_classification
+python3 -m src.train_regression
 python3 -m unittest discover -s tests -v
 ```
 
-### Option B — Benchmarks complets scikit-learn & Notebook Jupyter / Google Colab
+### Option C — Conteneur Docker
+
 ```bash
-python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-
-# Lancer les benchmarks Classification & Régression (utilise data/raw/train.csv s'il existe, sinon l'échantillon)
-make train-clf
-make train-reg
-
-# Ou ouvrir le notebook complet
-jupyter notebook notebooks/energy_efficiency_modeling.ipynb
+docker build -t us-buildings-energy-ml .
+docker run -p 8501:8501 us-buildings-energy-ml
 ```
-
-## Technologies utilisées
-
-- **Python 3** (`scikit-learn`, `pandas`, `numpy`, `matplotlib`, `seaborn`)
-- **Machine Learning :** `Pipeline`, `ColumnTransformer`, `StratifiedKFold`, `HistGradientBoosting`, `RandomForest`, `KNN`, `LogisticRegression`, `Ridge`, `permutation_importance`
-- **Qualité & CI :** GitHub Actions, `unittest`, `Makefile`
