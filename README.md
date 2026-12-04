@@ -1,5 +1,24 @@
 # Prédiction & Optimisation de la Consommation Énergétique des Bâtiments US (WiDS Datathon 2022)
 
+<!-- PORTFOLIO-HIGHLIGHTS:START -->
+[![CI](https://github.com/Samy023-Data/us-buildings-energy-ml/actions/workflows/ci.yml/badge.svg)](https://github.com/Samy023-Data/us-buildings-energy-ml/actions/workflows/ci.yml) ![Python](https://img.shields.io/badge/Python-3.10+-3776AB?logo=python&logoColor=white) ![scikit-learn](https://img.shields.io/badge/scikit--learn-ML%20Pipeline-F7931E?logo=scikitlearn&logoColor=white) ![Pytest](https://img.shields.io/badge/Tests-Pytest-0A9EDC?logo=pytest&logoColor=white)
+
+## Chiffres clés & Benchmark des modèles (jeu test, sans *data leakage*)
+
+| Tâche | Meilleur modèle | Métriques clés (Test) | Seuil / Jeu de données |
+|---|---|---|---|
+| **Classification binaire** (faible vs forte EUI) | **Logistic Regression** *(suivi de Random Forest)* | **ROC-AUC = 0,877** · **F1 = 0,800** · **Accuracy = 79,8 %** *(RF : ROC-AUC 0,876 · Recall 82,5 %)* | Médiane train = **89,41 kBtu/sq ft** (`n = 2 000`) |
+| **Régression continue** (`site_eui`) | **Ridge Regression** *(suivi de Random Forest)* | **R² = 0,716** · **RMSE = 20,87** · **MAE = 16,19** *(RF : R² 0,700 · RMSE 21,44)* | Validation croisée 5-fold + split 80/20 |
+| **Variables les plus déterminantes** | *Permutation Importance* (jeu Test) | 1. **`facility_type`** (`+18,63` RMSE) · 2. **`energy_star_rating`** (`+10,19`) · 3. **`building_class`** (`+3,52`) · 4. **`heating_degree_days`** (`+2,74`) | Explicabilité post-hoc sur pipeline complet |
+
+## Aperçu visuel (Benchmarks & Explicabilité)
+
+![Benchmark classification et régression WiDS Buildings Energy](images/model_benchmark.png)
+
+![Permutation Importance et relation site_eui vs Energy Star Rating](images/feature_importance_eui.png)
+<!-- PORTFOLIO-HIGHLIGHTS:END -->
+
+
 Projet complet de **Data Science & Machine Learning** visant à identifier les facteurs déterminants de l'intensité énergétique des bâtiments (**`site_eui`**) et à guider les décisions d'investissement en rénovation énergétique selon les caractéristiques structurelles, saisonnières et géographiques (7 États américains, jeu de données **Kaggle WiDS Datathon 2022**).
 
 ---
