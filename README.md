@@ -38,15 +38,19 @@ Construire un **produit Data Science de bout en bout** qui répond directement �
 
 ![Explicabilité globale et locale SHAP sur LightGBM](images/shap_explainability.png)
 
-> **Ce que ce graphique prouve :** La décomposition SHAP ouvre la « boîte noire » du modèle LightGBM au niveau global (gauche) et pour un bâtiment précis (droite). **Conclusion :** Un score `energy_star_rating` faible (`+16,3` kBtu/ft²) et le climat froid (`days_below_30F`, `heating_degree_days`) expliquent la surconsommation du bâtiment test ; cibler ces leviers permet de simuler une baisse de **109,9 → 63,1 kBtu/ft² (−42,6 %)** avant d'engager des travaux.
+> La décomposition SHAP ouvre la « boîte noire » du modèle LightGBM au niveau global (gauche) et pour un bâtiment précis (droite). **Conclusion :** Un score `energy_star_rating` faible (`+16,3` kBtu/ft²) et le climat froid (`days_below_30F`, `heating_degree_days`) expliquent la surconsommation du bâtiment test ; cibler ces leviers permet de simuler une baisse de **109,9 → 63,1 kBtu/ft² (−42,6 %)** avant d'engager des travaux.
+
+<br/>
 
 ![Benchmark classification et régression WiDS Buildings Energy](images/model_benchmark.png)
 
-> **Ce que ce graphique prouve :** Comparaison équitable des modèles sur un jeu test strictement isolé (zéro *data leakage*, médiane et imputations apprises uniquement sur le train). **Conclusion :** Les modèles linéaires régularisés (**Logistic Regression** `ROC-AUC = 0,877` et **Ridge** `R² = 0,716`) rivalisent avec les forêts aléatoires, ce qui confirme que le *Feature Engineering* métier (agrégats saisonniers, `log_floor_area`, flag `energy_star_missing`) capture l'essentiel du signal.
+> Comparaison équitable des modèles sur un jeu test strictement isolé (zéro *data leakage*, médiane et imputations apprises uniquement sur le train). **Conclusion :** Les modèles linéaires régularisés (**Logistic Regression** `ROC-AUC = 0,877` et **Ridge** `R² = 0,716`) rivalisent avec les forêts aléatoires, ce qui confirme que le *Feature Engineering* métier (agrégats saisonniers, `log_floor_area`, flag `energy_star_missing`) capture l'essentiel du signal.
+
+<br/>
 
 ![Permutation Importance et relation site_eui vs Energy Star Rating](images/feature_importance_eui.png)
 
-> **Ce que ce graphique prouve :** La *Permutation Importance* sur le jeu test mesure la dégradation réelle de la RMSE quand on brouille chaque variable, et le nuage de points confirme la relation décroissante nette entre certification Energy Star et consommation. **Conclusion :** L'usage du bâtiment (`facility_type`, `+18,63` RMSE) et la note `energy_star_rating` (`+10,19` RMSE) sont les deux leviers prioritaires sur lesquels fonder les audits énergétiques.
+> La *Permutation Importance* sur le jeu test mesure la dégradation réelle de la RMSE quand on brouille chaque variable, et le nuage de points confirme la relation décroissante nette entre certification Energy Star et consommation. **Conclusion :** L'usage du bâtiment (`facility_type`, `+18,63` RMSE) et la note `energy_star_rating` (`+10,19` RMSE) sont les deux leviers prioritaires sur lesquels fonder les audits énergétiques.
 
 ---
 
